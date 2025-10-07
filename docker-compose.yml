@@ -1,0 +1,65 @@
+version: "3.9"
+services:
+  users:
+    build: { context: ./services/users }
+    environment: [PORT=8001]
+    command: sh -c "uvicorn main:app --host 0.0.0.0 --port 8001"
+    ports: ["8001:8001"]
+    networks: [microshop]
+
+  catalog:
+    build: { context: ./services/catalog }
+    environment: [PORT=8002]
+    command: sh -c "uvicorn main:app --host 0.0.0.0 --port 8002"
+    ports: ["8002:8002"]
+    networks: [microshop]
+
+  cart:
+    build: { context: ./services/cart }
+    environment: [PORT=8003]
+    command: sh -c "uvicorn main:app --host 0.0.0.0 --port 8003"
+    ports: ["8003:8003"]
+    networks: [microshop]
+
+  orders:
+    build: { context: ./services/orders }
+    environment:
+      - PORT=8004
+      - CATALOG_URL=http://catalog:8002
+      - CART_URL=http://cart:8003
+      - PAYMENTS_URL=http://payments:8005
+    command: sh -c "uvicorn main:app --host 0.0.0.0 --port 8004"
+    ports: ["8004:8004"]
+    depends_on: [catalog, cart, payments]
+    networks: [microshop]
+
+  payments:
+    build: { context: ./services/payments }
+    environment: [PORT=8005]
+    command: sh -c "uvicorn main:app --host 0.0.0.0 --port 8005"
+    ports: ["8005:8005"]
+    networks: [microshop]
+
+  gateway:
+    build: { context: ./gateway }
+    environment:
+      - USERS_URL=http://users:8001
+      - CATALOG_URL=http://catalog:8002
+      - CART_URL=http://cart:8003
+      - ORDERS_URL=http://orders:8004
+      - PAYMENTS_URL=http://payments:8005
+      - PORT=8000
+    command: sh -c "uvicorn main:app --host 0.0.0.0 --port 8000"
+    ports: ["8000:8000"]
+    depends_on: [users, catalog, cart, orders, payments]
+    networks: [microshop]
+
+  frontend:
+    build: { context: ./frontend }
+    ports: ["5173:80"]
+    depends_on: [gateway]
+    networks: [microshop]
+
+networks:
+  microshop:
+    driver: bridge
